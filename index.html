@@ -144,8 +144,8 @@
     .sp-btn-ok  { width: 100%; background: #9b30ff; border: none; color: #fff; padding: 10px; border-radius: 9px; font-size: .88rem; font-weight: 700; cursor: pointer; }
     .sp-btn-ok:active { opacity: .85; }
     .sp-btn-close { width: 100%; background: #21262d; border: 1px solid #30363d; color: #8b949e; padding: 10px; border-radius: 9px; font-size: .88rem; font-weight: 600; cursor: pointer; margin-top: 4px; }
-    /* Tiles OSM enfosquides (CARTO ara demana API key) */
-    .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9); }
+    /* Fons Esri Dark Gray; si falla, OSM enfosquit (CARTO demana API key) */
+    .osm-dark { filter: grayscale(1) invert(1) brightness(0.75) contrast(1.15) sepia(0.25) hue-rotate(180deg); }
   </style>
 </head>
 <body>
@@ -659,10 +659,22 @@ async function init() {
   if (_map) { _map.remove(); _map = null; }
 
   _map = L.map('map', { center: [_userLat, _userLon], zoom: 14 });
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ministeri MITECO',
+  const _esriDark = L.tileLayer('https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles © Esri — Esri, HERE, Garmin, © OpenStreetMap · Ministeri MITECO',
+    maxNativeZoom: 16,
     maxZoom: 19,
   }).addTo(_map);
+  // Fallback: si Esri falla repetidament, passa a OSM amb filtre fosc
+  let _tileErrs = 0;
+  _esriDark.on('tileerror', () => {
+    if (++_tileErrs !== 4) return;
+    _map.removeLayer(_esriDark);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · Ministeri MITECO',
+      maxZoom: 19,
+      className: 'osm-dark',
+    }).addTo(_map);
+  });
 
   // Posició usuari
   L.marker([_userLat, _userLon], {
